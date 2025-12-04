@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rean Pi AI — Image to Video</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+
+<style>
+/* ---------- GLOBAL ---------- */
+body {
+  background: radial-gradient(circle at top, #141b34, #0a0f1f);
+  color: #eaf1ff;
+  min-height: 100vh;
+  padding: 40px;
+  font-family: "Inter", sans-serif;
+}
+
+/* ---------- CARD ---------- */
+.glass-card {
+  background: rgba(255,255,255,0.06);
+  backdrop-filter: blur(16px);
+  border-radius: 18px;
+  padding: 25px;
+  border: 1px solid rgba(255,255,255,0.1);
+  box-shadow: 0 10px 40px rgba(0,0,0,0.45);
+  animation: fadeIn .7s ease-out;
+}
+
+@keyframes fadeIn {
+  from { opacity:0; transform:translateY(20px); }
+  to { opacity:1; transform:translateY(0); }
+}
+
+/* ---------- UPLOAD BOX ---------- */
+.drop-zone {
+  border: 2px dashed rgba(255,255,255,0.18);
+  border-radius: 15px;
+  height: 260px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  cursor: pointer;
+  transition: 0.3s;
+  position: relative;
+  overflow: hidden;
+}
+
+.drop-zone:hover {
+  border-color: #6b8cff;
+  background: rgba(255,255,255,0.04);
+}
+
+.ai-glow {
+  position: absolute;
+  width: 180px;
+  height: 180px;
+  background: radial-gradient(circle, #6b5bff33, transparent 70%);
+  top: -40px;
+  animation: pulse 3s infinite;
+}
+
+@keyframes pulse {
+  0% { opacity: .3; transform: scale(1); }
+  50% { opacity: .6; transform: scale(1.3); }
+  100% { opacity: .3; transform: scale(1); }
+}
+
+.thumb {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 12px;
+  display: none;
+}
+
+.big-title {
+  background: linear-gradient(90deg,#8d78ff,#6db7ff);
+  -webkit-background-clip: text;
+  color: transparent;
+  font-size: 34px;
+  font-weight: 700;
+  text-align: center;
+  margin-bottom: 10px;
+}
+
+/* ---------- BUTTONS ---------- */
+.btn-main {
+  background: linear-gradient(90deg,#6a74ff,#9a63ff);
+  border: none;
+  padding: 12px 18px;
+  border-radius: 12px;
+  color: white;
+  font-weight: 600;
+  transition: 0.25s;
+}
+.btn-main:hover { filter: brightness(1.1); }
+
+/* ---------- PROGRESS BOX ---------- */
+.progress-area {
+  padding: 15px;
+  background: rgba(255,255,255,0.05);
+  border-radius: 12px;
+  border: 1px solid rgba(255,255,255,0.15);
+}
+
+/* ---------- RESULT VIDEO ---------- */
+.video-box {
+  background: rgba(255,255,255,0.05);
+  padding: 15px;
+  border-radius: 15px;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <h1 class="big-title">Rean Pi AI — Image → Video</h1>
+  <p class="text-center text-light opacity-75 mb-4">Turn your image into a stunning AI video 🎥✨</p>
+
+  <div class="glass-card">
+
+    <!-- AUTH BAR -->
+    <div class="text-end mb-3" id="authBox">
+      <button class="btn btn-outline-light btn-sm" id="loginBtn">Login</button>
+    </div>
+
+    <div class="row g-4">
+      <!-- LEFT SIDE -->
+      <div class="col-md-4">
+
+        <!-- UPLOAD BOX -->
+        <div id="dropZone" class="drop-zone text-center">
+          <div class="ai-glow"></div>
+          <span id="dropText">Click to upload<br><small class="opacity-75">PNG / JPG / JPEG</small></span>
+          <img id="thumb" class="thumb">
+          <input type="file" id="fileInput" class="d-none" accept="image/*">
+        </div>
+
+        <button id="generateBtn" class="btn-main w-100 mt-3" disabled>Generate Video</button>
+
+        <!-- PROGRESS -->
+        <div id="progressBox" class="progress-area mt-3" style="display:none;">
+          <label>Uploading...</label>
+          <div class="progress">
+            <div id="uploadProgress" class="progress-bar bg-info" style="width:0%">0%</div>
+          </div>
+
+          <div class="mt-2 opacity-75">
+            Status: <span id="statusText">-</span><br>
+            Queue Position: <span id="queuePos">-</span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- RIGHT SIDE -->
+      <div class="col-md-8">
+
+        <label class="form-label fw-bold">Prompt</label>
+        <textarea id="prompt" class="form-control mb-3" rows="3" placeholder="Describe the animation..."></textarea>
+
+        <label class="form-label fw-bold">Style</label>
+        <select id="styleSelect" class="form-select w-50 mb-3">
+          <option value="cinematic">Cinematic</option>
+          <option value="cartoon">Cartoon</option>
+          <option value="photoreal">Photoreal</option>
+          <option value="dreamy">Dreamy</option>
+        </select>
+
+        <!-- RESULT VIDEO -->
+        <div id="resultBox" style="display:none;">
+          <div class="video-box">
+            <video id="resultVideo" controls class="w-100 rounded"></video>
+          </div>
+          <a id="downloadLink" class="btn btn-light btn-sm mt-2" download>Download</a>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- LOGIN MODAL -->
+<div class="modal fade" id="loginModal">
+  <div class="modal-dialog modal-sm modal-dialog-centered">
+    <div class="modal-content bg-dark text-light">
+      <div class="modal-header">
+        <h5 class="modal-title">Login</h5>
+        <button class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input id="email" class="form-control mb-2" placeholder="Email">
+        <input id="password" type="password" class="form-control mb-2" placeholder="Password">
+        <div id="loginError" class="text-danger small" style="display:none;">Invalid login</div>
+      </div>
+      <div class="modal-footer">
+        <button id="doLogin" class="btn btn-primary w-100">Login</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+const API_BASE = "http://localhost:8080/api/v1";
+let token = localStorage.getItem("token");
+let jobId = null;
+
+/* ---------------- AUTH UI ---------------- */
+function updateUI() {
+  const authBox = document.getElementById("authBox");
+  if (token) {
+    authBox.innerHTML = `<button id="logoutBtn" class="btn btn-outline-light btn-sm">Logout</button>`;
+    document.getElementById("logoutBtn").onclick = () => {
+      token = null;
+      localStorage.removeItem("token");
+      updateUI();
+    };
+  } else {
+    authBox.innerHTML = `<button id="loginBtn" class="btn btn-outline-light btn-sm">Login</button>`;
+    document.getElementById("loginBtn").onclick = () => new bootstrap.Modal("#loginModal").show();
+  }
+}
+updateUI();
+
+/* ---------------- LOGIN ---------------- */
+document.getElementById("doLogin").onclick = async () => {
+  let email = document.getElementById("email").value;
+  let password = document.getElementById("password").value;
+
+  let res = await fetch(API_BASE + "/auth/login", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ email, password })
+  });
+
+  if (!res.ok) {
+    document.getElementById("loginError").style.display = "block";
+    return;
+  }
+
+  const data = await res.json();
+  token = data.token;
+  localStorage.setItem("token", token);
+
+  updateUI();
+  bootstrap.Modal.getInstance(document.getElementById("loginModal")).hide();
+};
+
+/* ---------------- FILE UPLOAD ---------------- */
+const dropZone = document.getElementById("dropZone");
+const fileInput = document.getElementById("fileInput");
+const thumb = document.getElementById("thumb");
+const dropText = document.getElementById("dropText");
+const generateBtn = document.getElementById("generateBtn");
+
+dropZone.onclick = () => fileInput.click();
+fileInput.onchange = () => {
+  let file = fileInput.files[0];
+  if (!file) return;
+
+  thumb.src = URL.createObjectURL(file);
+  thumb.style.display = "block";
+  dropText.style.display = "none";
+  generateBtn.disabled = false;
+};
+
+/* ---------------- GENERATE VIDEO ---------------- */
+generateBtn.onclick = () => {
+  const file = fileInput.files[0];
+  const prompt = document.getElementById("prompt").value;
+  const style = document.getElementById("styleSelect").value;
+
+  let form = new FormData();
+  form.append("file", file);
+  form.append("prompt", prompt);
+  form.append("style", style);
+
+  let xhr = new XMLHttpRequest();
+  xhr.open("POST", API_BASE + "/upload");
+
+  if (token) xhr.setRequestHeader("Authorization", "Bearer " + token);
+
+  xhr.upload.onprogress = (e) => {
+    let p = Math.round((e.loaded / e.total) * 100);
+    let bar = document.getElementById("uploadProgress");
+    bar.style.width = p + "%";
+    bar.textContent = p + "%";
+  };
+
+  xhr.onload = () => {
+    let data = JSON.parse(xhr.responseText);
+    jobId = data.jobId;
+    document.getElementById("progressBox").style.display = "block";
+    pollJob();
+  };
+
+  xhr.send(form);
+};
+
+/* ---------------- POLL QUEUE ---------------- */
+function pollJob() {
+  let interval = setInterval(async () => {
+    let res = await fetch(API_BASE + "/job/" + jobId);
+    let data = await res.json();
+
+    document.getElementById("statusText").innerText = data.status;
+    document.getElementById("queuePos").innerText = data.queuePosition ?? "-";
+
+    if (data.status === "DONE") {
+      clearInterval(interval);
+
+      let video = data.outputUrl || data.videoPath;
+      let url = API_BASE + "/video/" + video;
+
+      document.getElementById("resultVideo").src = url;
+      document.getElementById("downloadLink").href = url;
+      document.getElementById("resultBox").style.display = "block";
+    }
+
+  }, 2000);
+}
+
+</script>
+</body>
+</html>
